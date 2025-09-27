@@ -867,6 +867,9 @@ function KillAura:TweenToPosition(targetPos)
         self.Movement.currentTween.Completed:Wait()
         self.Movement.isMoving = false
         
+        -- Reset move time for immediate next search
+        self.Movement.lastMoveTime = 0
+        
         -- Keep noclip and platform after tween
         if Config.FlyEnabled then
             self:EnableNoclip() -- Ensure noclip stays on
@@ -1101,27 +1104,24 @@ function KillAura:UpdateMovement()
         self.Movement.lastQuestTarget = currentQuestTarget
     end
     
-    -- Skip if already moving (after quest change check)
-    if self.Movement.isMoving then
-        return -- No print to save FPS
-    end
+    -- Allow finding new targets even while moving (for infinite farm)
+    -- Skip only if just moved recently
+    -- if self.Movement.isMoving then
+    --     return -- No print to save FPS
+    -- end
     
     local currentTime = tick()
-    -- Move every 1 second (balanced target switching)
-    if currentTime - (self.Movement.lastMoveTime or 0) < 1 then 
+    -- Move every 0.1 second (infinite loop)
+    if currentTime - (self.Movement.lastMoveTime or 0) < 0.1 then 
         return -- No print to reduce spam
     end
     
     
     local target, distance = self:FindClosestQuestTarget()
     if not target then 
-        -- Auto retry after 1 second (faster for new mob spawns)
-        task.spawn(function()
-            wait(1)
-            self.Movement.lastMoveTime = 0 -- Reset cooldown
-            self:UpdateMovement()
-        end)
-        return 
+        -- Infinite loop - keep searching immediately
+        self.Movement.lastMoveTime = currentTime - 0.05 -- Reset cooldown for immediate retry
+        return -- Will retry next frame
     end
     
     -- Always move to targets, no distance limit
@@ -1134,9 +1134,10 @@ function KillAura:UpdateMovement()
     
     local targetPos = targetPart.Position
     
-    -- TWEEN TO TARGET
+    -- TWEEN TO TARGET (always move to closest)
     local success = self:TweenToPosition(targetPos)
     if success then
+        print("🚀 Moving to: " .. target.Name .. " (" .. math.floor(distance) .. " studs)")
     end
 end
 
