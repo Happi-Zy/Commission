@@ -1,0 +1,1947 @@
+wait(3)
+-- Load Fluent UI Library
+local Fluent = loadstring(game:HttpGet("https://github.com/dawid-scripts/Fluent/releases/latest/download/main.lua"))()
+local SaveManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/SaveManager.lua"))()
+local InterfaceManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/dawid-scripts/Fluent/master/Addons/InterfaceManager.lua"))()
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+
+local LP = Players.LocalPlayer
+
+-- Initialize Config for UI
+getgenv().KapaoConfig = getgenv().KapaoConfig or {
+    KillAura_Enabled = false,
+    KillAura_Range = 74,
+    KillAura_MaxTargets = 4,
+    KillAura_AttackDelay = 0.25,
+    
+    AutoQuest_Enabled = true,
+    AutoQuest_SpamMode = true,
+    
+    AutoMove_Enabled = false,
+    AutoMove_Speed = 80,
+    AutoMove_SafeDistance = 15,
+    AutoMove_Noclip = true,
+    AutoMove_Platform = false,
+    
+    -- Auto Farm Settings
+    SelectedMob = "Razor Boar",
+    AutoQuestMob = false,
+}
+
+-- Create Kapao Hub Window
+local Window = Fluent:CreateWindow({
+    Title = "Kapao Hub Commission (Hellborne)",
+    SubTitle = "Premium",
+    TabWidth = 160,
+    Size = UDim2.fromOffset(580, 460),
+    Acrylic = true,
+    Theme = "Darker",
+    MinimizeKey = Enum.KeyCode.RightControl
+})
+
+-- Create Logo in top-left corner
+spawn(function()
+    wait(0.5)
+    local screenGui = Players.LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("ScreenGui") or CoreGui:FindFirstChildOfClass("ScreenGui")
+    local VirtualInputManager = game:GetService("VirtualInputManager")
+    
+    if screenGui then
+        -- Logo Frame (Make it a button)
+        local logoButton = Instance.new("TextButton")
+        logoButton.Name = "KapaoLogo"
+        logoButton.Size = UDim2.new(0, 160, 0, 160)
+        logoButton.Position = UDim2.new(0, 10, 0, 10)
+        logoButton.BackgroundTransparency = 1
+        logoButton.Text = ""
+        logoButton.Parent = screenGui
+        
+        -- Logo Image
+        local logoImage = Instance.new("ImageLabel")
+        logoImage.Name = "Logo"
+        logoImage.Size = UDim2.new(1, 0, 1, 0)
+        logoImage.Position = UDim2.new(0, 0, 0, 0)
+        logoImage.BackgroundTransparency = 1
+        logoImage.Image = "rbxassetid://129672522731097"
+        logoImage.ScaleType = Enum.ScaleType.Fit
+        logoImage.Parent = logoButton
+        
+        -- Add shadow/glow effect
+        local logoGlow = Instance.new("ImageLabel")
+        logoGlow.Name = "Glow"
+        logoGlow.Size = UDim2.new(1.2, 0, 1.2, 0)
+        logoGlow.Position = UDim2.new(-0.1, 0, -0.1, 0)
+        logoGlow.BackgroundTransparency = 1
+        logoGlow.Image = "rbxassetid://129672522731097"
+        logoGlow.ImageTransparency = 0.7
+        logoGlow.ScaleType = Enum.ScaleType.Fit
+        logoGlow.ZIndex = 0
+        logoGlow.Parent = logoButton
+        
+        -- Drag support for logo
+        local dragging = false
+        local dragStart
+        local startPos
+
+        local function clampToScreen(pos)
+            local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1920, 1080)
+            local x = math.clamp(pos.X, 0, vp.X - logoButton.AbsoluteSize.X)
+            local y = math.clamp(pos.Y, 0, vp.Y - logoButton.AbsoluteSize.Y)
+            return UDim2.fromOffset(x, y)
+        end
+
+        logoButton.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                dragging = true
+                dragStart = input.Position
+                startPos = logoButton.AbsolutePosition
+                input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End then
+                        dragging = false
+                    end
+                end)
+            end
+        end)
+
+        UserInputService.InputChanged:Connect(function(input)
+            if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                local delta = input.Position - dragStart
+                local newPos = Vector2.new(startPos.X + delta.X, startPos.Y + delta.Y)
+                logoButton.Position = clampToScreen(newPos)
+            end
+        end)
+
+        -- Breathing animation for logo
+        local breatheTween = TweenService:Create(
+            logoImage,
+            TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+            {Size = UDim2.new(1.05, 0, 1.05, 0), Position = UDim2.new(-0.025, 0, -0.025, 0)}
+        )
+        breatheTween:Play()
+        
+        -- Logo click to send Left Ctrl key
+        logoButton.MouseButton1Click:Connect(function()
+            -- Simulate Left Ctrl key press
+            if VirtualInputManager then
+                VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.LeftControl, false, game)
+                wait(0.05)
+                VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.LeftControl, false, game)
+            else
+                -- Fallback method using keypress
+                game:GetService("VirtualUser"):SetKeyDown(Enum.KeyCode.LeftControl)
+                wait(0.05)
+                game:GetService("VirtualUser"):SetKeyUp(Enum.KeyCode.LeftControl)
+            end
+            
+            -- Animate logo on click
+            local clickTween = TweenService:Create(
+                logoImage,
+                TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+                {Size = UDim2.new(0.9, 0, 0.9, 0), Position = UDim2.new(0.05, 0, 0.05, 0)}
+            )
+            clickTween:Play()
+            wait(0.1)
+            local releaseTween = TweenService:Create(
+                logoImage,
+                TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+                {Size = UDim2.new(1, 0, 1, 0), Position = UDim2.new(0, 0, 0, 0)}
+            )
+            releaseTween:Play()
+        end)
+        
+        -- Hover effect for logo
+        logoButton.MouseEnter:Connect(function()
+            TweenService:Create(
+                logoGlow,
+                TweenInfo.new(0.2),
+                {ImageTransparency = 0.5}
+            ):Play()
+        end)
+        
+        logoButton.MouseLeave:Connect(function()
+            TweenService:Create(
+                logoGlow,
+                TweenInfo.new(0.2),
+                {ImageTransparency = 0.7}
+            ):Play()
+        end)
+    end
+end)
+
+-- AUTO QUEST REMOTES
+local AcceptQuestRemote, CompleteQuestRemote
+pcall(function()
+    AcceptQuestRemote = ReplicatedStorage.Systems.Quests.AcceptQuest
+    CompleteQuestRemote = ReplicatedStorage.Systems.Quests.CompleteQuest
+end)
+
+-- ULTIMATE KILL AURA - MAXIMUM SPEED & BYPASS
+-- No kick, no ban, maximum farming speed
+
+local Config = {
+    Enabled = false,
+    Range = 74,              -- SERVER SAFE: < 75 studs
+    MaxTargets = 4,          -- SERVER SAFE: Conservative
+    AttackDelay = 0.25,       -- SERVER SAFE: > 0.25s for safety
+    RealDelay = 0.25,         -- SERVER SAFE: No time bypass for now
+    DebugMode = false,       -- Disable for clean operation
+
+    -- BYPASS Features (DISABLED for safety)
+    TimeBypass = false,      -- DISABLE: May cause detection
+    AntiBan = true,          -- Keep for safety
+    MovementBypass = true,  -- DISABLE: May cause detection
+    MultiThread = false,     -- DISABLE: May cause detection
+    MaxHitsPerCycle = 1,     -- SERVER SAFE: Single hit
+
+    -- Anti-Detection
+    Jitter = 0.05,           -- Increased jitter
+    MinDelay = 0.28,         -- Safe minimum
+    MaxDelay = 0.35,         -- Safe maximum
+    SmoothMovement = false,  -- DISABLE: May cause detection
+    TargetValidation = true, -- STRICT validation
+
+    -- Performance
+    PriorityTargets = true,  -- Target closest first
+    SkipDeadTargets = true,  -- Don't waste hits
+    AutoAdjustSpeed = true,  -- Adjust on failures
+    
+    -- AUTO QUEST SYSTEM (SPAM MODE)
+    AutoQuest = true,        -- Enable auto quest
+    AutoQuestMob = false,    -- Enable manual mob quest system
+    QuestSpamInterval = 0.5, -- SPAM every 0.2 seconds
+    QuestCompleteTime = 0.5, -- Complete quest after 0.2 seconds (SPAM)
+    
+    -- TWEEN MOVEMENT SYSTEM
+    AutoMove = true,         -- Auto move to quest targets
+    TweenSpeed = 80,         -- Tween speed (studs per second)
+    TweenStyle = Enum.EasingStyle.Linear, -- Tween style
+    TweenDirection = Enum.EasingDirection.InOut, -- Tween direction
+    
+    -- SAFE MOVEMENT SETTINGS
+    SafeDistance = 20,       -- Stay this far from target (safe distance)
+    FlyHeight = 25,          -- Fly this high above target
+    FlyEnabled = true        -- Enable flying above targets
+}
+
+-- Kill Aura System
+local KillAura = {}
+KillAura.Enabled = false
+KillAura.LastAttack = 0
+KillAura.Connection = nil
+KillAura.Stats = {
+    totalAttacks = 0,
+    sessionsStart = tick()
+}
+
+
+-- AUTO QUEST SYSTEM (SPAM MODE)
+KillAura.AutoQuest = {
+    enabled = true,
+    lastQuestSpam = 0,
+    lastAcceptSpam = 0,
+    lastCompleteSpam = 0,
+    questDatabase = {
+        -- Early Game (Level 1-20)
+        [1] = {Level = 1, Target = "Razor Boar", Amount = 5, Title = "A New Adventure"},
+        [2] = {Level = 4, Target = "Wolf", Amount = 5, Title = "Wolf Problem"},
+        [3] = {Level = 2, Target = "Tortoise", Amount = 5, Title = "Angry Beach Shells"},
+        [4] = {Level = 7, Target = "Brown Bear", Amount = 5, Title = "Hungry Bears"},
+        [7] = {Level = 10, Target = "Rock Golem", Amount = 5, Title = "Rocky Foes"},
+        [8] = {Level = 6, Target = "Wolf", Amount = 10, Title = "Quick Repairs"},
+        [10] = {Level = 12, Target = "Crystal Boar", Amount = 5, Title = "Glowing Boar"},
+        [11] = {Level = 15, Target = "Thunder Sakura Moose", Amount = 5, Title = "Intense Moose"},
+        [52] = {Level = 18, Target = "Jackalope", Amount = 5, Title = "Jumpy Jackalope"},
+        
+        -- Mid Game (Level 21-50)
+        [13] = {Level = 21, Target = "Soldier Boar", Amount = 5, Title = "Minion Hunt"},
+        [14] = {Level = 22, Target = "Basilisk", Amount = 5, Title = "Slimy Poison"},
+        [15] = {Level = 23, Target = "Fire Wasp", Amount = 5, Title = "Stinging Problem"},
+        [16] = {Level = 25, Target = "Ember Jaguar", Amount = 5, Title = "Jaguar Hunt"},
+        [17] = {Level = 28, Target = "Lava Basilisk", Amount = 5, Title = "Slithering Ruins"},
+        [18] = {Level = 30, Target = "Skeleton Bear", Amount = 5, Title = "Cave of the Dead"},
+        [19] = {Level = 33, Target = "Fiery Moose", Amount = 5, Title = "Moose Mayhem"},
+        [20] = {Level = 36, Target = "Magma Golem", Amount = 5, Title = "Rocky Lava"},
+        [21] = {Level = 38, Target = "Phoenix", Amount = 5, Title = "Azure Feathers"},
+        [23] = {Level = 41, Target = "Fire Imp", Amount = 5, Title = "Fire Minions"},
+        [24] = {Level = 42, Target = "Hell Hound", Amount = 5, Title = "Hell Beasts"},
+        [26] = {Level = 43, Target = "Mist Bunny", Amount = 5, Title = "Fluffy Terrors"},
+        [27] = {Level = 45, Target = "Penguin", Amount = 5, Title = "Winter Waddle"},
+        [28] = {Level = 48, Target = "Frost Scorpion", Amount = 5, Title = "Icy Stingers"},
+        [29] = {Level = 50, Target = "Snow Kitsune", Amount = 5, Title = "Two Tailed Foxes"},
+        
+        -- High Level (Level 51-80)
+        [31] = {Level = 53, Target = "Chill Bat", Amount = 5, Title = "Chilly Caves"},
+        [32] = {Level = 56, Target = "Polar Bear", Amount = 5, Title = "Polar Plunge"},
+        [33] = {Level = 58, Target = "Cold Mammoth", Amount = 5, Title = "Massive Mammoths"},
+        [35] = {Level = 61, Target = "Ice Wraith", Amount = 5, Title = "Floating Terrors"},
+        [36] = {Level = 62, Target = "Icewhal", Amount = 5, Title = "Frozen Beasts"},
+        [38] = {Level = 63, Target = "Crocodile", Amount = 5, Title = "Croc Attack"},
+        [39] = {Level = 66, Target = "Raptor", Amount = 5, Title = "Roaming Raptors"},
+        [40] = {Level = 69, Target = "Desert Phoenix", Amount = 5, Title = "Fire Birds"},
+        [41] = {Level = 71, Target = "Spirit Lion", Amount = 5, Title = "Linen Lions"},
+        [42] = {Level = 74, Target = "Oasis Tortoise", Amount = 5, Title = "Spiky Shells"},
+        [43] = {Level = 77, Target = "Dragonfly", Amount = 5, Title = "Desert Bugs"},
+        [44] = {Level = 79, Target = "Camel", Amount = 5, Title = "Camel Case"},
+        
+        -- End Game (Level 81-140)
+        [46] = {Level = 81, Target = "Tomb Scorpion", Amount = 5, Title = "Stinging Scorpions"},
+        [47] = {Level = 82, Target = "Jeweled Scarab", Amount = 5, Title = "Scary Scarabs"},
+        [64] = {Level = 83, Target = "Mushroom", Amount = 5, Title = "Bully Shrooms"},
+        [65] = {Level = 86, Target = "Twilight Deer", Amount = 5, Title = "Deer Hunt"},
+        [66] = {Level = 89, Target = "Spectral Wolf", Amount = 5, Title = "Spectral Fiends"},
+        [68] = {Level = 91, Target = "Goblin", Amount = 5, Title = "Goblin Grinder"},
+        [70] = {Level = 94, Target = "Unicorn", Amount = 5, Title = "Unicorn Uproar"},
+        [72] = {Level = 97, Target = "Blossom Boar", Amount = 5, Title = "Blossoming Boars"},
+        [74] = {Level = 99, Target = "Twinklefly", Amount = 5, Title = "Twinklefly Terminator"},
+        [76] = {Level = 101, Target = "Panther", Amount = 5, Title = "Prowling Panthers"},
+        [77] = {Level = 102, Target = "Treant", Amount = 5, Title = "Tricky Trees"},
+        [79] = {Level = 103, Target = "Crab", Amount = 5, Title = "Crabby Crusade"},
+        [80] = {Level = 105, Target = "Seahorse", Amount = 5, Title = "Silly Seahorse"},
+        [81] = {Level = 107, Target = "Sea Turtle", Amount = 5, Title = "Turtle Takedown"},
+        [83] = {Level = 109, Target = "Jellyfish", Amount = 5, Title = "Jellyfish Jam"},
+        [85] = {Level = 111, Target = "Pirate", Amount = 5, Title = "Pirate Plunder"},
+        [87] = {Level = 113, Target = "Sea Basilisk", Amount = 5, Title = "Basilisk Battle"},
+        [89] = {Level = 118, Target = "Ocean Wraith", Amount = 5, Title = "Wraith Wipeout"},
+        [91] = {Level = 121, Target = "Corrupted Siren", Amount = 5, Title = "Singing Sirens"},
+        [92] = {Level = 122, Target = "Axolotl", Amount = 5, Title = "Axolotl Assault"},
+        [204] = {Level = 123, Target = "Firefly", Amount = 5, Title = "Fierce Fireflies"},
+        [205] = {Level = 126, Target = "Moth", Amount = 5, Title = "Moth Menace"},
+        [206] = {Level = 128, Target = "Ram", Amount = 5, Title = "Raving Rams"},
+        [207] = {Level = 129, Target = "Night Lion", Amount = 5, Title = "Lingering Lions"},
+        [208] = {Level = 130, Target = "Moonshade Bat", Amount = 5, Title = "Bat Barrage"},
+        [210] = {Level = 133, Target = "Werewolf", Amount = 5, Title = "Weeping Werewolves"},
+        [212] = {Level = 138, Target = "Pegasus", Amount = 5, Title = "Pegasus Party"}
+    }
+}
+
+-- TWEEN MOVEMENT SYSTEM
+KillAura.Movement = {
+    currentTween = nil,
+    isMoving = false,
+    lastMoveTime = 0,
+    targetPosition = nil,
+    originalCollisions = nil,
+    footPlatform = nil,
+    platformConnection = nil
+}
+
+-- Get the attack remote
+function KillAura:GetRemote()
+    return ReplicatedStorage.Systems.Combat.PlayerAttack
+end
+
+
+-- Get player data
+function KillAura:GetPlayerData()
+    local char = LP.Character
+    if not char then return nil end
+    
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil end
+    
+    return char, hrp
+end
+
+-- Validate target according to server requirements (DEBUG ENABLED)
+function KillAura:IsValidTarget(mob, playerPos)
+    if not mob or not mob.Parent then
+        return false
+    end
+    if not mob:IsA("Model") then
+        return false
+    end
+
+    -- Must be in workspace.Mobs (server requirement)
+    if mob.Parent ~= workspace.Mobs then
+        return false
+    end
+
+    -- Must have HP > 0 (server requirement)
+    local hp = mob:GetAttribute("HP")
+    if not hp or hp <= 0 then
+        return false
+    end
+
+    -- Must have PrimaryPart (server requirement)
+    if not mob.PrimaryPart then
+        return false
+    end
+
+    -- Distance check (server enforces 75 stud limit)
+    local distance = (playerPos - mob.PrimaryPart.Position).Magnitude
+    if distance > Config.Range then
+        return false
+    end
+
+    -- Additional safety checks
+    if mob:FindFirstChild("ForceField") then
+        return false
+    end
+    return true, distance
+end
+
+-- Get valid targets (QUEST PRIORITY SYSTEM like Ultra Bypass)
+function KillAura:GetValidTargets()
+    local char, hrp = self:GetPlayerData()
+    if not char or not hrp then return {} end
+    
+    local playerPos = hrp.Position
+    local mobsFolder = workspace:FindFirstChild("Mobs")
+    if not mobsFolder then return {} end
+
+    local questTargets = {}
+    local nearbyTargets = {}
+    local seenTargets = {}
+    
+    -- Always get fresh quest target name to detect quest changes
+    local questTargetName = self:GetQuestTargetName()
+    
+    -- Force refresh if quest target changed
+    if self.lastQuestTarget ~= questTargetName then
+        if self.lastQuestTarget then
+            -- Quest changed, show notification
+            Fluent:Notify({
+                Title = "🎯 Target Updated",
+                Content = (questTargetName or "Any mob"),
+                Duration = 2
+            })
+        end
+        self.lastQuestTarget = questTargetName
+        -- Clear any cached data when quest changes
+        seenTargets = {}
+    end
+
+    for _, mob in mobsFolder:GetChildren() do
+        if not seenTargets[mob] then
+            local isValid, distance = self:IsValidTarget(mob, playerPos)
+            if isValid then
+                seenTargets[mob] = true
+                local targetData = {
+                    mob = mob,
+                    distance = distance
+                }
+                
+                -- QUEST PRIORITY: Quest targets first, then others
+                if self:IsQuestTarget(mob) then
+                    table.insert(questTargets, targetData)
+                else
+                    -- Add all other mobs from workspace.Mobs
+                    table.insert(nearbyTargets, targetData)
+                end
+            end
+        end
+    end
+
+    -- QUEST PRIORITY: Quest targets from anywhere, then nearby others
+    local validTargets = {}
+    
+    -- Add ALL quest targets first (from anywhere in the world)
+    for _, target in ipairs(questTargets) do
+        table.insert(validTargets, target)
+    end
+    
+    -- Add other targets if no quest targets found
+    if #questTargets == 0 then
+        for _, target in ipairs(nearbyTargets) do
+            table.insert(validTargets, target)
+        end
+    end
+
+    -- Sort by distance (closest first)
+    table.sort(validTargets, function(a, b)
+        return a.distance < b.distance
+    end)
+
+    return validTargets
+end
+
+-- Select targets based on mode and safety limits
+function KillAura:SelectTargets(validTargets)
+    if #validTargets == 0 then
+        return {}
+    end
+
+    local selectedTargets = {}
+
+    if Config.SingleTargetMode then
+        -- Single target mode (safest)
+        table.insert(selectedTargets, validTargets[1].mob)
+    else
+        -- Multi-target mode (limited for safety)
+        local maxTargets = math.min(Config.MaxTargets, #validTargets)
+
+        for i = 1, maxTargets do
+            table.insert(selectedTargets, validTargets[i].mob)
+        end
+    end
+
+    return selectedTargets
+end
+
+-- SAFE ATTACK - Server compliant with safety
+function KillAura:Attack()
+    -- SERVER SAFE: Validate everything before attacking
+    local validTargets = self:GetValidTargets()
+    if #validTargets == 0 then
+        return
+    end
+
+    local selectedTargets = self:SelectTargets(validTargets)
+    if #selectedTargets == 0 then
+        return
+    end
+
+    local remote = self:GetRemote()
+    if not remote then
+        return
+    end
+
+    -- SERVER SAFE: Anti-Ban protection
+    if Config.AntiBan then
+        pcall(function()
+            LP:SetAttribute("Exploiting", nil)
+        end)
+    end
+
+    -- SERVER SAFE: Single attack only
+    local success = pcall(function()
+        remote:FireServer(selectedTargets)
+    end)
+
+    if success then
+        self.Stats.totalAttacks = self.Stats.totalAttacks + 1
+
+        if Config.DebugMode then
+            local targetNames = {}
+            for _, target in selectedTargets do
+                table.insert(targetNames, target.Name)
+            end
+        end
+    else
+
+        -- SERVER SAFE: Increase delay on failure
+        if Config.AutoAdjustSpeed then
+            Config.AttackDelay = math.min(Config.AttackDelay * 1.2, 1.0)
+        end
+    end
+
+    -- SERVER SAFE: Clean up detection markers
+    task.spawn(function()
+        task.wait(0.2) -- Longer delay for safety
+        pcall(function()
+            for _, target in selectedTargets do
+                if target and target.Parent then
+                    target:SetAttribute("BeingTargeted", nil)
+                    target:SetAttribute("LastAttacker", nil)
+                end
+            end
+        end)
+    end)
+end
+
+-- AUTO QUEST FUNCTIONS (FROM ULTRA BYPASS)
+function KillAura:GetPlayerLevel()
+    local success, level = pcall(function()
+        while not ReplicatedStorage:FindFirstChild("Profiles") or 
+              not ReplicatedStorage.Profiles:FindFirstChild(LP.Name) do
+            wait(0.1)
+        end
+        
+        local profile = ReplicatedStorage.Profiles[LP.Name]
+        return profile.Level.Value
+    end)
+    
+    if success then
+        return level
+    else
+        -- Fallback to leaderstats
+        local success2, level2 = pcall(function()
+            return LP.leaderstats.Level.Value
+        end)
+        return success2 and level2 or 1
+    end
+end
+
+function KillAura:GetActiveQuest()
+    local success, questId = pcall(function()
+        while not ReplicatedStorage:FindFirstChild("Profiles") or 
+              not ReplicatedStorage.Profiles:FindFirstChild(LP.Name) do
+            wait(0.1)
+        end
+        
+        local profile = ReplicatedStorage.Profiles[LP.Name]
+        return profile.Quests.Active.Value
+    end)
+    
+    if success then
+        return questId
+    else
+        -- Fallback methods
+        local success2, questId2 = pcall(function()
+            if LP:FindFirstChild("QuestData") then
+                return LP.QuestData.Value
+            elseif LP:FindFirstChild("CurrentQuest") then
+                return LP.CurrentQuest.Value
+            elseif LP.leaderstats and LP.leaderstats:FindFirstChild("Quest") then
+                return LP.leaderstats.Quest.Value
+            end
+            return 0
+        end)
+        return success2 and questId2 or 0
+    end
+end
+function KillAura:SpamAcceptQuest(questId)
+    if not AcceptQuestRemote then
+        return false
+    end
+    
+    pcall(function()
+        AcceptQuestRemote:FireServer(questId)
+    end)
+    
+    return true
+end
+
+-- SPAM Complete Quest (ULTRA FAST)
+function KillAura:SpamCompleteQuest(questId)
+    if not CompleteQuestRemote then
+        return false
+    end
+    
+    pcall(function()
+        CompleteQuestRemote:FireServer(questId)
+    end)
+    
+    return true
+end
+
+-- Legacy functions for manual use
+function KillAura:AcceptQuest(questId)
+    return self:SpamAcceptQuest(questId)
+end
+
+function KillAura:CompleteQuest(questId)
+    return self:SpamCompleteQuest(questId)
+end
+
+function KillAura:GetBestQuest()
+    local playerLevel = self:GetPlayerLevel()
+    local activeQuest = self:GetActiveQuest()
+    
+    -- If already have active quest, return it
+    if activeQuest ~= 0 then
+        return activeQuest
+    end
+    
+    -- Find best quest for level
+    local bestQuest = nil
+    local bestLevel = 0
+    
+    for questId, questData in pairs(self.AutoQuest.questDatabase) do
+        if questData.Level <= playerLevel and 
+           questData.Level > bestLevel then
+            bestLevel = questData.Level
+            bestQuest = questId
+        end
+    end
+    
+    return bestQuest or 1
+end
+
+-- Get current quest target name (FROM ULTRA BYPASS)
+function KillAura:GetQuestTargetName()
+    -- Check if manual mob target is set (from Auto Farm tab)
+    if self.manualMobTarget and getgenv().KapaoConfig.AutoQuestMob then
+        return self.manualMobTarget
+    end
+    
+    local activeQuest = self:GetActiveQuest()
+    if activeQuest == 0 then return nil end
+    
+    local questData = self.AutoQuest.questDatabase[activeQuest]
+    if questData and questData.Target then
+        return questData.Target
+    end
+    
+    return nil
+end
+
+-- Find quest for selected mob
+function KillAura:FindQuestForMob(mobName)
+    if not mobName then return nil end
+    
+    local playerLevel = self:GetPlayerLevel()
+    local bestQuest = nil
+    local bestLevel = 0
+    
+    -- Find quest that matches the mob name and player level
+    for questId, questData in pairs(self.AutoQuest.questDatabase) do
+        if questData.Target and questData.Level <= playerLevel then
+            -- Check if quest target matches selected mob
+            local targetName = questData.Target:lower()
+            local selectedMob = mobName:lower()
+            
+            -- Direct match or contains match
+            if targetName == selectedMob or 
+               targetName:find(selectedMob) or 
+               selectedMob:find(targetName) then
+                
+                -- Choose quest closest to player level
+                if questData.Level > bestLevel then
+                    bestLevel = questData.Level
+                    bestQuest = questId
+                end
+            end
+        end
+    end
+    
+    return bestQuest
+end
+
+-- Check if mob matches current quest target (SIMPLE VERSION)
+function KillAura:IsQuestTarget(mob)
+    local questTarget = self:GetQuestTargetName()
+    if not questTarget then 
+        -- If no quest, allow movement to any mob
+        return true
+    end
+    
+    -- Simple case insensitive matching
+    local mobName = mob.Name:lower()
+    local targetName = questTarget:lower()
+    
+    -- Direct match
+    if mobName == targetName then
+        return true
+    end
+    
+    -- Contains match (both ways)
+    if string.find(mobName, targetName) or string.find(targetName, mobName) then
+        return true
+    end
+    
+    -- Word by word matching (both directions)
+    for word in targetName:gmatch("%S+") do
+        if string.find(mobName, word:lower()) then
+            return true
+        end
+    end
+    
+    -- Reverse word matching (check if mob name words are in quest target)
+    for word in mobName:gmatch("%S+") do
+        if string.find(targetName, word) then
+            return true
+        end
+    end
+    
+    -- Special cases for common quest targets
+    if string.find(targetName, "wasp") and string.find(mobName, "wasp") then
+        return true
+    end
+    if string.find(targetName, "bear") and string.find(mobName, "bear") then
+        return true
+    end
+    if string.find(targetName, "golem") and string.find(mobName, "golem") then
+        return true
+    end
+    if string.find(targetName, "boar") and string.find(mobName, "boar") then
+        return true
+    end
+    if string.find(targetName, "soldier") and string.find(mobName, "soldier") then
+        return true
+    end
+    
+    return false
+end
+
+function KillAura:UpdateAutoQuest()
+    if not Config.AutoQuest and not Config.AutoQuestMob then return end
+    
+    local currentTime = tick()
+    local bestQuest
+    
+    -- Check if using manual mob quest system
+    if Config.AutoQuestMob and self.manualMobTarget then
+        bestQuest = self:FindQuestForMob(self.manualMobTarget)
+    else
+        bestQuest = self:GetBestQuest()
+    end
+    
+    -- SPAM Accept Quest every 0.2 seconds
+    if currentTime - (self.AutoQuest.lastAcceptSpam or 0) >= Config.QuestSpamInterval then
+        if bestQuest then
+            self:SpamAcceptQuest(bestQuest)
+        end
+        self.AutoQuest.lastAcceptSpam = currentTime
+    end
+    
+    -- SPAM Complete Quest every 0.5s - Only complete current active quest
+    if currentTime - (self.AutoQuest.lastCompleteSpam or 0) >= Config.QuestSpamInterval then
+        -- Get current active quest and try to complete it
+        local bestQuestId
+        if Config.AutoQuestMob and self.manualMobTarget then
+            bestQuestId = self:FindQuestForMob(self.manualMobTarget)
+        else
+            bestQuestId = self:GetBestQuest()
+        end
+        
+        if bestQuestId then
+            self:SpamCompleteQuest(bestQuestId)
+        else
+            -- If no best quest found, try a few common quest IDs
+            for questId = 1, 3 do  -- Only try 1-3 instead of 1-10
+                self:SpamCompleteQuest(questId)
+            end
+        end
+        self.AutoQuest.lastCompleteSpam = currentTime
+    end
+end
+
+-- SAFE TWEEN MOVEMENT SYSTEM
+function KillAura:TweenToPosition(targetPos)
+    
+    local char, hrp = self:GetPlayerData()
+    if not char or not hrp then 
+        return false 
+    end
+    
+    -- Enable noclip and platform before tweening
+    self:EnableNoclip()
+    
+    local currentPos = hrp.Position
+    local distance = (targetPos - currentPos).Magnitude
+    
+    
+    -- Calculate safe position (fly above target)
+    local safePos
+    if Config.FlyEnabled then
+        -- Fly directly above the target
+        safePos = Vector3.new(targetPos.X, targetPos.Y + Config.FlyHeight, targetPos.Z)
+    else
+        -- Stay at safe distance horizontally
+        local direction = (targetPos - currentPos).Unit
+        safePos = targetPos - (direction * Config.SafeDistance)
+    end
+    
+    local safeDistance = (safePos - currentPos).Magnitude
+    local moveTime = safeDistance / Config.TweenSpeed
+    
+    
+    -- Stop existing movement
+    self:StopMovement()
+    
+    -- Create safe tween
+    local tweenInfo = TweenInfo.new(
+        moveTime,
+        Enum.EasingStyle.Linear,
+        Enum.EasingDirection.InOut,
+        0,
+        false,
+        0
+    )
+    
+    self.Movement.currentTween = TweenService:Create(hrp, tweenInfo, {CFrame = CFrame.new(safePos)})
+    self.Movement.isMoving = true
+    self.Movement.targetPosition = safePos
+    
+    self.Movement.currentTween:Play()
+    
+    -- Maintain noclip during tween
+    local noclipMaintainer = task.spawn(function()
+        while self.Movement.isMoving do
+            wait(0.5) -- Refresh noclip every 0.5 seconds during tween
+            if self.Movement.isMoving then
+                self:EnableNoclip() -- Refresh noclip
+            end
+        end
+    end)
+    
+    -- Wait for completion
+    task.spawn(function()
+        self.Movement.currentTween.Completed:Wait()
+        self.Movement.isMoving = false
+        
+        -- Keep noclip and platform after tween
+        if Config.FlyEnabled then
+            self:EnableNoclip() -- Ensure noclip stays on
+        end
+    end)
+    
+    self.Movement.lastMoveTime = tick()
+    return true
+end
+
+function KillAura:StopMovement()
+    if self.Movement.currentTween then
+        self.Movement.currentTween:Cancel()
+        self.Movement.currentTween = nil
+    end
+    
+    -- Clean up any BodyVelocity/BodyPosition objects
+    local char, hrp = self:GetPlayerData()
+    if char and hrp then
+        for _, obj in pairs(hrp:GetChildren()) do
+            if obj:IsA("BodyVelocity") or obj:IsA("BodyPosition") then
+                obj:Destroy()
+            end
+        end
+    end
+    
+    self.Movement.isMoving = false
+    self.Movement.targetPosition = nil
+    
+    -- Disable Noclip and platform when stopping
+    self:DisableNoclip()
+    
+end
+
+-- Enable Noclip (no collision) and create foot platform
+function KillAura:EnableNoclip()
+    local char, hrp = self:GetPlayerData()
+    if not char then return end
+    
+    -- Store original CanCollide states
+    self.Movement.originalCollisions = {}
+    
+    -- Make ALL character parts non-collidable (including accessories)
+    for _, part in pairs(char:GetDescendants()) do
+        if part:IsA("BasePart") then
+            self.Movement.originalCollisions[part] = part.CanCollide
+            part.CanCollide = false
+        end
+    end
+    
+    -- Extra safety for HumanoidRootPart
+    if hrp then
+        hrp.CanCollide = false
+        hrp.CanTouch = false -- Extra noclip
+    end
+    
+    -- Create invisible platform under feet
+    if not self.Movement.footPlatform then
+        local platform = Instance.new("Part")
+        platform.Name = "FootPlatform"
+        platform.Size = Vector3.new(6, 0.2, 6)
+        platform.Material = Enum.Material.ForceField
+        platform.Transparency = 1 -- Completely invisible
+        platform.CanCollide = true
+        platform.Anchored = true
+        platform.Position = hrp.Position + Vector3.new(0, -3.5, 0)
+        platform.Parent = workspace
+        
+        self.Movement.footPlatform = platform
+        
+        -- Start platform tracking
+        self:StartPlatformTracking()
+    end
+    
+end
+
+-- Disable Noclip (restore collision)
+function KillAura:DisableNoclip()
+    if not self.Movement.originalCollisions then return end
+    
+    -- Restore original CanCollide states
+    for part, originalState in pairs(self.Movement.originalCollisions) do
+        if part and part.Parent then
+            part.CanCollide = originalState
+            -- Restore CanTouch if it was modified
+            if part:IsA("BasePart") and part.Name == "HumanoidRootPart" then
+                part.CanTouch = true
+            end
+        end
+    end
+    
+    -- Stop platform tracking and remove platform
+    self:StopPlatformTracking()
+    
+    self.Movement.originalCollisions = nil
+end
+
+-- Start platform tracking to keep it under feet
+function KillAura:StartPlatformTracking()
+    if self.Movement.platformConnection then return end
+    
+    self.Movement.platformConnection = RunService.Heartbeat:Connect(function()
+        local char, hrp = self:GetPlayerData()
+        if not char or not hrp or not self.Movement.footPlatform then
+            self:StopPlatformTracking()
+            return
+        end
+        
+        -- Update platform position to always be under player's feet
+        self.Movement.footPlatform.Position = Vector3.new(hrp.Position.X, hrp.Position.Y - 3.5, hrp.Position.Z)
+    end)
+    
+end
+
+-- Stop platform tracking and clean up
+function KillAura:StopPlatformTracking()
+    if self.Movement.platformConnection then
+        self.Movement.platformConnection:Disconnect()
+        self.Movement.platformConnection = nil
+    end
+    
+    if self.Movement.footPlatform then
+        self.Movement.footPlatform:Destroy()
+        self.Movement.footPlatform = nil
+    end
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+-- Removed StartFlying function - using simple tween + noclip instead
+
+-- Find closest quest target (FIXED)
+function KillAura:FindClosestQuestTarget()
+    local char, hrp = self:GetPlayerData()
+    if not char or not hrp then return nil end
+    
+    local playerPos = hrp.Position
+    local mobsFolder = workspace:FindFirstChild("Mobs")
+    if not mobsFolder then return nil end
+    
+    local closestTarget = nil
+    local closestDistance = math.huge
+    
+    local questTargets = {}
+    local allMobs = {}
+    local questTargetName = self:GetQuestTargetName()
+    
+    -- Only print occasionally to save FPS
+    if math.random(1, 10) == 1 then
+    end
+    
+    for _, mob in pairs(mobsFolder:GetChildren()) do
+        if mob:IsA("Model") then
+            local humanoid = mob:FindFirstChild("Humanoid")
+            local mobPart = mob:FindFirstChild("HumanoidRootPart") or mob:FindFirstChild("Torso") or mob.PrimaryPart
+            
+            -- Check if mob is alive
+            local isAlive = true
+            if humanoid then
+                isAlive = humanoid.Health > 0
+            else
+                -- If no humanoid, check HP attribute
+                local hp = mob:GetAttribute("HP")
+                if hp then
+                    isAlive = hp > 0
+                end
+            end
+            
+            if mobPart and isAlive then
+                local distance = (mobPart.Position - playerPos).Magnitude
+                table.insert(allMobs, mob.Name) -- Track all mobs
+                
+                -- Check if this is a quest target
+                if self:IsQuestTarget(mob) then
+                    -- Only print first target found to save FPS
+                    if #questTargets == 0 then
+                        local distanceText = distance > 1000 and "VERY FAR (" .. math.floor(distance) .. ")" or math.floor(distance) .. " studs"
+                    end
+                    
+                    table.insert(questTargets, {
+                        mob = mob,
+                        distance = distance,
+                        part = mobPart
+                    })
+                end
+            end
+        end
+    end
+    
+    -- Sort quest targets by distance and pick closest
+    if #questTargets > 0 then
+        table.sort(questTargets, function(a, b) return a.distance < b.distance end)
+        closestTarget = questTargets[1].mob
+        closestDistance = questTargets[1].distance
+    end
+    
+    if closestTarget then
+    else
+    end
+    
+    return closestTarget, closestDistance
+end
+
+-- Update movement system (FIXED)
+function KillAura:UpdateMovement()
+    if not Config.AutoMove then 
+        return 
+    end
+    
+    -- Check if quest target changed and stop current movement
+    local currentQuestTarget = self:GetQuestTargetName()
+    if self.Movement.lastQuestTarget ~= currentQuestTarget then
+        if self.Movement.isMoving then
+            self:StopMovement() -- Stop current movement when quest changes
+            Fluent:Notify({
+                Title = "🚀 Route Updated",
+                Content = (currentQuestTarget or "Any mob"),
+                Duration = 2
+            })
+        end
+        self.Movement.lastQuestTarget = currentQuestTarget
+    end
+    
+    -- Skip if already moving (after quest change check)
+    if self.Movement.isMoving then
+        return -- No print to save FPS
+    end
+    
+    local currentTime = tick()
+    -- Move every 1 second (balanced target switching)
+    if currentTime - (self.Movement.lastMoveTime or 0) < 1 then 
+        return -- No print to reduce spam
+    end
+    
+    
+    local target, distance = self:FindClosestQuestTarget()
+    if not target then 
+        -- Auto retry after 1 second (faster for new mob spawns)
+        task.spawn(function()
+            wait(1)
+            self.Movement.lastMoveTime = 0 -- Reset cooldown
+            self:UpdateMovement()
+        end)
+        return 
+    end
+    
+    -- Always move to targets, no distance limit
+    
+    -- Get target position
+    local targetPart = target:FindFirstChild("HumanoidRootPart") or target:FindFirstChild("Torso") or target.PrimaryPart
+    if not targetPart then 
+        return 
+    end
+    
+    local targetPos = targetPart.Position
+    
+    -- TWEEN TO TARGET
+    local success = self:TweenToPosition(targetPos)
+    if success then
+    end
+end
+
+-- ULTIMATE BYPASS 3: Smooth Movement System
+function KillAura:SmoothMoveTo(targetPosition, duration)
+    if not Config.SmoothMovement then return end
+
+    local character = LP.Character
+    if not character or not character.PrimaryPart then return end
+
+    local startPos = character.PrimaryPart.Position
+    local distance = (targetPosition - startPos).Magnitude
+
+    -- Don't move if too far (avoid teleport detection)
+    if distance > 150 then
+        return
+    end
+
+    local steps = 10
+    local stepDuration = duration / steps
+
+    for i = 1, steps do
+        local progress = i / steps
+        local newPos = startPos:Lerp(targetPosition, progress)
+
+        -- Gradual position change
+        character.PrimaryPart.Position = newPos
+        task.wait(stepDuration)
+    end
+end
+
+-- ULTIMATE BYPASS 4: Movement Validation
+function KillAura:ValidateMovement()
+    if not Config.MovementBypass then return true end
+
+    local character = LP.Character
+    if not character or not character.PrimaryPart then return false end
+
+    local currentPos = character.PrimaryPart.Position
+    local lastPos = self.LastPosition or currentPos
+    self.LastPosition = currentPos
+
+    local moveDelta = (currentPos - lastPos).Magnitude
+
+    -- If moving too fast, smooth it out
+    if moveDelta > 120 then
+        -- Use smooth movement instead
+        return false
+    end
+
+    return true
+end
+
+-- Main update loop with careful timing
+function KillAura:Update()
+    if not self.Enabled then return end
+
+    local currentTime = tick()
+    -- Use real delay for actual speed, but server sees fake delay
+    local actualDelay = Config.TimeBypass and Config.RealDelay or Config.AttackDelay
+    if currentTime - self.LastAttack < actualDelay then
+        return
+    end
+
+    -- Validate movement before attacking
+    if not self:ValidateMovement() then
+        -- Use smooth movement if needed
+        local char = LP.Character
+        if char and char.PrimaryPart then
+            local currentPos = char.PrimaryPart.Position
+            self:SmoothMoveTo(currentPos, 0.1) -- Small smooth movement
+        end
+        return
+    end
+
+    -- SERVER SAFE: Single attack only
+    if Config.MultiThread then
+        -- Spawn multiple attack threads
+        local attackThreads = {}
+        local maxThreads = 3
+
+        for i = 1, maxThreads do
+            task.spawn(function()
+                -- Stagger attacks slightly
+                if i > 1 then
+                    task.wait(0.01 * i)
+                end
+
+                if self.Enabled then
+                    self:Attack()
+                end
+            end)
+        end
+
+        -- Main attack on primary thread
+        self:Attack()
+
+    else
+        self:Attack()
+    end
+    
+    -- Update auto quest system
+    self:UpdateAutoQuest()
+    
+    -- Update movement to quest targets
+    if Config.AutoMove then
+        self:UpdateMovement()
+    end
+    
+    -- Update movement system (every frame)
+    if Config.AutoMove then
+        -- Auto restart movement if stuck for too long
+        local currentTime = tick()
+        if currentTime - (self.Movement.lastMoveTime or 0) > 5 then
+            self:StopMovement() -- Clean up any stuck objects
+            self.Movement.lastMoveTime = 0 -- Reset cooldown
+            -- Force immediate movement check
+            task.spawn(function()
+                wait(0.1)
+                self:UpdateMovement()
+            end)
+        end
+        self:UpdateMovement()
+    end
+
+    self.LastAttack = currentTime
+end
+
+-- Start function with validation
+function KillAura:Start()
+    if self.Enabled then return end
+    
+    local remote = self:GetRemote()
+    if not remote then
+        warn("Cannot start - Remote not found")
+        return false
+    end
+    
+    self.Enabled = true
+    self.Stats.sessionStart = tick()
+    self.Stats.totalAttacks = 0
+    
+    print("Safe Kill Aura started")
+    print("Mode: " .. (Config.SingleTargetMode and "Single" or "Multi") .. " | Range: " .. Config.Range)
+    print("Attack Delay: " .. Config.AttackDelay .. "s")
+    print("Auto Move: " .. (Config.AutoMove and "✅ ON" or "❌ OFF"))
+    
+    self.Connection = RunService.Heartbeat:Connect(function()
+        self:Update()
+    end)
+    
+    -- Test movement immediately
+    if Config.AutoMove then
+        task.spawn(function()
+            wait(3) -- Wait 3 seconds then test
+            print("🧪 Testing movement system...")
+            self:UpdateMovement()
+        end)
+    end
+    
+    return true
+end
+
+-- Stop function
+function KillAura:Stop()
+    if not self.Enabled then return end
+    
+    self.Enabled = false
+    
+    if self.Connection then
+        self.Connection:Disconnect()
+        self.Connection = nil
+    end
+    
+    local sessionTime = tick() - self.Stats.sessionStart
+    print("Safe Kill Aura stopped")
+    print("Session: " .. math.floor(sessionTime) .. "s | Attacks: " .. self.Stats.totalAttacks)
+end
+
+-- Safety configuration functions
+function KillAura:SetSingleTarget(enabled)
+    Config.SingleTargetMode = enabled
+    print("Single target mode: " .. (enabled and "ON (Safest)" or "OFF"))
+end
+
+function KillAura:SetSafeMode(enabled)
+    Config.SafeMode = enabled
+    print("Safe mode: " .. (enabled and "ON (Auto-adjust on errors)" or "OFF"))
+end
+
+function KillAura:SetRange(range)
+    Config.Range = math.min(range, 70) -- Enforce server limit
+    print("Range set to: " .. Config.Range .. " (max 70 for safety)")
+end
+
+function KillAura:SetDelay(delay)
+    Config.AttackDelay = math.max(delay, 0.2) -- Minimum safe delay
+    print("Attack delay set to: " .. Config.AttackDelay .. "s")
+end
+
+function KillAura:SetMaxTargets(max)
+    Config.MaxTargets = math.min(max, 5) -- Conservative limit
+    print("Max targets set to: " .. Config.MaxTargets)
+end
+
+-- Movement control functions
+function KillAura:ToggleAutoMove()
+    Config.AutoMove = not Config.AutoMove
+    print("Auto Move: " .. (Config.AutoMove and "✅ ON" or "❌ OFF"))
+    
+    -- Stop current tween if disabling
+    if not Config.AutoMove and self.Movement.currentTween then
+        self.Movement.currentTween:Cancel()
+        self.Movement.currentTween = nil
+        self.Movement.isMoving = false
+    end
+end
+
+function KillAura:SetTweenSpeed(speed)
+    Config.TweenSpeed = math.max(10, math.min(speed, 100)) -- Clamp between 10-100
+    print("Tween speed set to: " .. Config.TweenSpeed .. " studs/s")
+end
+
+function KillAura:SetSafeDistance(distance)
+    Config.SafeDistance = math.max(5, math.min(distance, 50)) -- Clamp between 5-50
+    print("Safe distance set to: " .. Config.SafeDistance .. " studs")
+end
+
+
+function KillAura:ToggleFly()
+    Config.FlyEnabled = not Config.FlyEnabled
+    print("Fly mode: " .. (Config.FlyEnabled and "✅ ON" or "❌ OFF"))
+    
+    if not Config.FlyEnabled and self.Movement.isFlying then
+        self:StopMovement()
+    end
+end
+
+function KillAura:SetFlyHeight(height)
+    Config.FlyHeight = math.max(10, math.min(height, 100)) -- Clamp between 10-100
+    print("Fly height set to: " .. Config.FlyHeight .. " studs")
+end
+
+-- Preset safety modes
+function KillAura:SetSafetyLevel(level)
+    if level == "ultra" then
+        Config.SingleTargetMode = true
+        Config.AttackDelay = 0.5
+        Config.MaxTargets = 1
+        Config.Range = 50
+        print("Safety Level: ULTRA SAFE")
+    elseif level == "high" then
+        Config.SingleTargetMode = false
+        Config.AttackDelay = 0.35
+        Config.MaxTargets = 2
+        Config.Range = 60
+        print("Safety Level: HIGH")
+    elseif level == "medium" then
+        Config.SingleTargetMode = false
+        Config.AttackDelay = 0.25
+        Config.MaxTargets = 3
+        Config.Range = 70
+        print("Safety Level: MEDIUM (Default)")
+    else
+        warn("Invalid safety level! Use: ultra, high, medium")
+    end
+end
+
+-- Status function
+function KillAura:GetStatus()
+    local validTargets = self:GetValidTargets()
+    local closestTarget, targetDistance = self:FindClosestQuestTarget()
+    
+    return {
+        enabled = self.Enabled,
+        singleTarget = Config.SingleTargetMode,
+        range = Config.Range,
+        maxTargets = Config.MaxTargets,
+        attackDelay = Config.AttackDelay,
+        targetsInRange = #validTargets,
+        totalAttacks = self.Stats.totalAttacks,
+        safeMode = Config.SafeMode,
+        autoQuest = Config.AutoQuest,
+        currentQuest = self.AutoQuest.currentQuest,
+        playerLevel = self:GetPlayerLevel(),
+        autoMove = Config.AutoMove,
+        isMoving = self.Movement.isMoving,
+        tweenSpeed = Config.TweenSpeed,
+        questTarget = self:GetQuestTargetName(),
+        closestTarget = closestTarget and closestTarget.Name or "None",
+        targetDistance = targetDistance and math.floor(targetDistance) or 0
+    }
+end
+
+-- Show quest status
+function KillAura:ShowQuestStatus()
+    local level = self:GetPlayerLevel()
+    local activeQuest = self:GetActiveQuest()
+    local bestQuest = self:GetBestQuest()
+    local questTarget = self:GetQuestTargetName()
+    
+    print("📊 AUTO QUEST STATUS (SPAM MODE):")
+    print("Player Level: " .. level)
+    print("Active Quest: " .. activeQuest)
+    print("Best Quest: " .. bestQuest)
+    print("Quest Target: " .. (questTarget or "None"))
+    print("Auto Quest: " .. (Config.AutoQuest and "⚡ SPAM ON" or "❌ OFF"))
+    print("Spam Interval: " .. Config.QuestSpamInterval .. "s")
+    print("Mode: SPAM Accept + SPAM Complete (No checks)")
+    
+    -- Show quest database info
+    if bestQuest and self.AutoQuest.questDatabase[bestQuest] then
+        local questData = self.AutoQuest.questDatabase[bestQuest]
+        print("📋 Best Quest Info:")
+        print("  - ID: " .. bestQuest)
+        print("  - Title: " .. questData.Title)
+        print("  - Target: " .. questData.Target)
+        print("  - Amount: " .. questData.Amount)
+        print("  - Level Req: " .. questData.Level)
+    end
+end
+
+-- Global access
+_G.SafeKillAura = KillAura
+_G.AutoQuest = {
+    Status = function() KillAura:ShowQuestStatus() end,
+    Accept = function(id) KillAura:AcceptQuest(id) end,
+    Complete = function(id) KillAura:CompleteQuest(id) end,
+    Toggle = function() 
+        Config.AutoQuest = not Config.AutoQuest
+        print("Auto Quest: " .. (Config.AutoQuest and "✅ ON" or "❌ OFF"))
+    end
+}
+
+-- Global controls for easy access
+_G.AutoPickup = {
+    Toggle = function() return KillAura:ToggleAutoPickup() end,
+    Range = function(range) KillAura:SetPickupRange(range) end,
+    Status = function()
+        print("📦 AUTO PICKUP STATUS:")
+        print("Auto Pickup: " .. (KillAura.AutoPickup.enabled and "✅ ON" or "❌ OFF"))
+        print("Pickup Range: " .. KillAura.AutoPickup.pickupRange .. " studs")
+        print("Pickup Interval: " .. KillAura.AutoPickup.pickupInterval .. " seconds")
+        print("Ignore Distance: " .. (KillAura.AutoPickup.ignoreDistance and "✅ ON (เก็บทุกอย่าง)" or "❌ OFF (เช็คระยะ)"))
+        print("Global Pickup: " .. (KillAura.AutoPickup.globalPickup and "✅ ON (เก็บของทุกคน)" or "❌ OFF (เฉพาะของตัวเอง)"))
+    end,
+    List = function() KillAura:ListNilItems() end,
+    ListProfile = function() KillAura:ListProfileItems() end,
+    Get = function(itemName, debugId) 
+        if not itemName or not debugId then
+            print("❌ Usage: _G.AutoPickup.Get('ItemName', 'DebugId')")
+            print("💡 Use _G.AutoPickup.List() to see available items")
+            return false
+        end
+        return KillAura:PickupNilItem(itemName, debugId) 
+    end,
+    GetProfile = function(itemName)
+        if not itemName then
+            print("❌ Usage: _G.AutoPickup.GetProfile('ItemName')")
+            print("💡 Use _G.AutoPickup.ListProfile() to see available profile items")
+            return false
+        end
+        return KillAura:PickupProfileItem(itemName)
+    end,
+    Debug = function() KillAura:DebugDrops() end,
+    TestPickup = function() KillAura:TestPickup() end,
+    TestReplicated = function() KillAura:TestReplicatedPickup() end,
+    IgnoreDistance = function() return KillAura:ToggleIgnoreDistance() end,
+    GlobalPickup = function() return KillAura:ToggleGlobalPickup() end,
+    PickupAll = function() KillAura:PickupAll() end
+}
+
+_G.AutoChest = {
+    Toggle = function() return KillAura:ToggleAutoChest() end,
+    Clear = function() KillAura:ClearOpenedChests() end,
+    List = function() KillAura:ListAvailableChests() end,
+    Status = function()
+        print("📦 AUTO CHEST STATUS:")
+        print("Auto Chest: " .. (KillAura.AutoChest.enabled and "✅ ON" or "❌ OFF"))
+        print("Chest Interval: " .. KillAura.AutoChest.chestInterval .. " seconds")
+        
+        -- Count opened chests properly
+        local count = 0
+        for _ in pairs(KillAura.AutoChest.openedChests) do
+            count = count + 1
+        end
+        print("Opened Chests: " .. count .. " tracked")
+    end
+}
+
+_G.AutoMove = {
+    Toggle = function() KillAura:ToggleAutoMove() end,
+    Speed = function(speed) KillAura:SetTweenSpeed(speed) end,
+    SafeDistance = function(distance) KillAura:SetSafeDistance(distance) end,
+    ToggleFly = function() KillAura:ToggleFly() end,
+    Stop = function() KillAura:StopMovement() end,
+    ForceRestart = function() 
+        KillAura:StopMovement()
+        KillAura.Movement.lastMoveTime = 0
+        task.spawn(function()
+            wait(0.1)
+            KillAura:UpdateMovement()
+        end)
+    end,
+    Noclip = function(enable)
+        if enable == nil then
+            -- Toggle noclip
+            if KillAura.Movement.originalCollisions then
+                KillAura:DisableNoclip()
+            else
+                KillAura:EnableNoclip()
+            end
+        elseif enable then
+            KillAura:EnableNoclip()
+        else
+            KillAura:DisableNoclip()
+        end
+    end,
+    Platform = function(enable)
+        if enable == nil then
+            -- Toggle platform
+            if KillAura.Movement.footPlatform then
+                KillAura:StopPlatformTracking()
+            else
+                KillAura:EnableNoclip() -- This creates platform too
+            end
+        elseif enable then
+            KillAura:EnableNoclip() -- This creates platform
+        else
+            KillAura:StopPlatformTracking()
+        end
+    end,
+    Status = function()
+        local status = KillAura:GetStatus()
+        print("🚀 AUTO MOVE STATUS:")
+        print("Auto Move: " .. (status.autoMove and "✅ ON" or "❌ OFF"))
+        print("Is Moving: " .. (status.isMoving and "🚀 YES" or "❌ NO"))
+        print("Tween Speed: " .. status.tweenSpeed .. " studs/s")
+        print("Safe Distance: " .. Config.SafeDistance .. " studs")
+        print("Max Distance: UNLIMITED ♾️")
+        print("Noclip: " .. (KillAura.Movement.originalCollisions and "👻 ON" or "❌ OFF"))
+        print("Foot Platform: " .. (KillAura.Movement.footPlatform and "🦶 ON" or "❌ OFF"))
+        print("Quest Target: " .. (status.questTarget or "None"))
+        print("Closest Target: " .. status.closestTarget)
+        print("Distance: " .. status.targetDistance .. " studs")
+    end,
+    Test = function()
+        print("🧪 MANUAL MOVEMENT TEST")
+        KillAura:UpdateMovement()
+    end,
+    TestMatch = function()
+        print("🧪 QUEST TARGET MATCHING TEST")
+        print("=" .. string.rep("=", 50))
+        
+        local questTarget = KillAura:GetQuestTargetName()
+        print("🎯 Quest Target: " .. (questTarget or "❌ NO ACTIVE QUEST"))
+        
+        if not questTarget then
+            print("❌ Cannot test - no active quest")
+            return
+        end
+        
+        print("🔍 Checking all mobs...")
+        print("-" .. string.rep("-", 50))
+        
+        local mobsFolder = workspace:FindFirstChild("Mobs")
+        if mobsFolder then
+            local matches = 0
+            local total = 0
+            
+            for _, mob in pairs(mobsFolder:GetChildren()) do
+                if mob:IsA("Model") then
+                    total = total + 1
+                    local isMatch = KillAura:IsQuestTarget(mob)
+                    if isMatch then
+                        matches = matches + 1
+                        print("✅ " .. mob.Name .. " -> MATCH")
+                    else
+                        print("❌ " .. mob.Name .. " -> NO MATCH")
+                    end
+                end
+            end
+            
+            print("-" .. string.rep("-", 50))
+            print("📊 RESULTS: " .. matches .. "/" .. total .. " mobs match")
+            
+            if matches == 0 then
+                print("⚠️  NO MATCHES FOUND - Check quest target name!")
+            end
+        else
+            print("❌ No Mobs folder found")
+        end
+        
+        print("=" .. string.rep("=", 50))
+    end
+}
+
+-- AUTO-START with safety checks
+print("Loading Safe Kill Aura (Anti-Kick Version)...")
+
+local function waitForGame()
+    local maxAttempts = 50
+    local attempts = 0
+    
+    while attempts < maxAttempts do
+        local char = LP.Character
+        local mobsFolder = workspace:FindFirstChild("Mobs")
+        local remote = ReplicatedStorage:FindFirstChild("Systems")
+        
+        if char and char:FindFirstChild("HumanoidRootPart") and mobsFolder and remote then
+            return true
+        end
+        
+        attempts = attempts + 1
+        wait(0.1)
+    end
+    
+    return false
+end
+
+
+-- Create Tabs
+local Tabs = {
+    AutoFarm = Window:AddTab({ Title = "🚀 Auto Farm", Icon = "" }),
+    FarmSettings = Window:AddTab({ Title = "⚙️ Farm Settings", Icon = "" }),
+    Settings = Window:AddTab({ Title = "📁 Settings", Icon = "" })
+}
+
+local Options = Fluent.Options
+
+-- Auto Farm Tab UI Elements (All farming features)
+do
+    -- Kill Aura Toggle
+    local KillAuraToggle = Tabs.AutoFarm:AddToggle("KillAuraEnabled", {
+        Title = "⚔️ Kill Aura",
+        Description = "0.3 is safest if you're in world 6-7",
+        Default = false
+    })
+
+    KillAuraToggle:OnChanged(function()
+        getgenv().KapaoConfig.KillAura_Enabled = Options.KillAuraEnabled.Value
+        Config.Enabled = Options.KillAuraEnabled.Value
+        if Options.KillAuraEnabled.Value then
+            KillAura:Start()
+        else
+            KillAura:Stop()
+        end
+    end)
+
+    -- Auto Farm Toggle
+    local AutoFarmToggle = Tabs.AutoFarm:AddToggle("AutoFarmEnabled", {
+        Title = "🚀 Auto Farm",
+        Description = "Too fast may cause ban, don't exceed 80 speed",
+        Default = false
+    })
+
+    AutoFarmToggle:OnChanged(function()
+        getgenv().KapaoConfig.AutoMove_Enabled = Options.AutoFarmEnabled.Value
+        Config.AutoMove = Options.AutoFarmEnabled.Value
+    end)
+
+    -- Auto Quest Toggle
+    local AutoQuestToggle = Tabs.AutoFarm:AddToggle("AutoQuestEnabled", {
+        Title = "⚡ Auto Quest Fully",
+        Default = true
+    })
+
+    AutoQuestToggle:OnChanged(function()
+        getgenv().KapaoConfig.AutoQuest_Enabled = Options.AutoQuestEnabled.Value
+        getgenv().KapaoConfig.AutoQuest_SpamMode = Options.AutoQuestEnabled.Value
+        Config.AutoQuest = Options.AutoQuestEnabled.Value
+        Config.SpamMode = Options.AutoQuestEnabled.Value
+    end)
+
+    -- Separator
+    Tabs.AutoFarm:AddParagraph({
+        Title = "═══════════════════",
+        Content = ""
+    })
+
+    -- Mob Selection Dropdown
+    local MobDropdown = Tabs.AutoFarm:AddDropdown("MobSelection", {
+        Title = "🎯 Select Target Mob",
+        Values = {"Razor Boar", "Wolf", "Tortoise", "Brown Bear", "Rock Golem", "Crystal Boar", "Thunder Sakura Moose", "Jackalope", "Soldier Boar", "Basilisk", "Fire Wasp", "Ember Jaguar", "Lava Basilisk", "Skeleton Bear", "Fiery Moose", "Magma Golem", "Phoenix", "Fire Imp", "Hell Hound", "Mist Bunny", "Penguin", "Frost Scorpion", "Snow Kitsune", "Chill Bat", "Polar Bear", "Cold Mammoth", "Ice Wraith", "Icewhal", "Crocodile", "Raptor", "Desert Phoenix", "Spirit Lion", "Oasis Tortoise", "Dragonfly", "Camel", "Tomb Scorpion", "Jeweled Scarab", "Mushroom", "Twilight Deer", "Spectral Wolf", "Goblin", "Unicorn", "Blossom Boar", "Twinklefly", "Panther", "Treant", "Crab", "Seahorse", "Sea Turtle", "Jellyfish", "Pirate", "Sea Basilisk", "Ocean Wraith", "Corrupted Siren", "Axolotl", "Firefly", "Moth", "Ram", "Night Lion", "Moonshade Bat", "Werewolf", "Pegasus"},
+        Multi = false,
+        Default = 1,
+    })
+
+    MobDropdown:OnChanged(function(Value)
+        getgenv().KapaoConfig.SelectedMob = Value
+        -- Force override quest target to selected mob
+        KillAura.manualMobTarget = Value
+        Fluent:Notify({
+            Title = "🎯 Target Set",
+            Content = Value,
+            Duration = 2
+        })
+    end)
+
+    -- Auto Quest for Selected Mob
+    local AutoQuestMobToggle = Tabs.AutoFarm:AddToggle("AutoQuestMob", {
+        Title = "🎯 Auto Quest Select",
+        Default = false
+    })
+
+    AutoQuestMobToggle:OnChanged(function()
+        getgenv().KapaoConfig.AutoQuestMob = Options.AutoQuestMob.Value
+        Config.AutoQuestMob = Options.AutoQuestMob.Value
+        
+        if Options.AutoQuestMob.Value then
+            -- Find and accept quest for selected mob
+            local selectedMob = getgenv().KapaoConfig.SelectedMob
+            if selectedMob then
+                local questId = KillAura:FindQuestForMob(selectedMob)
+                if questId then
+                    local questData = KillAura.AutoQuest.questDatabase[questId]
+                    if AcceptQuestRemote then
+                        pcall(function()
+                            AcceptQuestRemote:FireServer(questId)
+                        end)
+                    end
+                    Fluent:Notify({
+                        Title = "🎯 Auto Quest Started",
+                        Content = questData.Title .. " for " .. selectedMob,
+                        Duration = 3
+                    })
+                else
+                    Fluent:Notify({
+                        Title = "❌ No Quest",
+                        Content = "No quest found for " .. selectedMob,
+                        Duration = 2
+                    })
+                end
+            end
+        else
+            Fluent:Notify({
+                Title = "🎯 Auto Quest Stopped",
+                Content = "Manual mob quest disabled",
+                Duration = 2
+            })
+        end
+    end)
+end
+
+-- Farm Settings Tab UI Elements
+do
+    -- Header
+    Tabs.FarmSettings:AddParagraph({
+        Title = "⚙️ Farm Settings",
+        Content = "Kill Aura & Auto Farm configuration"
+    })
+
+    -- Kill Aura Settings Section
+    local KillAuraSettingsSection = Tabs.FarmSettings:AddSection("Kill Aura Settings")
+
+    -- Range Slider
+    local RangeSlider = Tabs.FarmSettings:AddSlider("KillAuraRange", {
+        Title = "📏 Attack Range",
+        Description = "Attack distance",
+        Default = 74,
+        Min = 10,
+        Max = 74,
+        Rounding = 0,
+        Callback = function(Value)
+            getgenv().KapaoConfig.KillAura_Range = Value
+            Config.Range = Value
+        end
+    })
+
+    -- Max Targets Slider
+    local MaxTargetsSlider = Tabs.FarmSettings:AddSlider("MaxTargets", {
+        Title = "🎯 Max Targets",
+        Description = "Multi-target limit",
+        Default = 4,
+        Min = 1,
+        Max = 10,
+        Rounding = 0,
+        Callback = function(Value)
+            getgenv().KapaoConfig.KillAura_MaxTargets = Value
+            Config.MaxTargets = Value
+        end
+    })
+
+    -- Attack Delay Slider
+    local AttackDelaySlider = Tabs.FarmSettings:AddSlider("AttackDelay", {
+        Title = "⏱️ Attack Delay",
+        Description = "Attack speed",
+        Default = 0.25,
+        Min = 0.25,
+        Max = 1.0,
+        Rounding = 2,
+        Callback = function(Value)
+            getgenv().KapaoConfig.KillAura_AttackDelay = Value
+            Config.AttackDelay = Value
+            Config.RealDelay = Value
+        end
+    })
+
+    -- Single Target Mode Toggle
+    local SingleTargetToggle = Tabs.FarmSettings:AddToggle("SingleTarget", {
+        Title = "🎯 Focus Mode",
+        Description = "Single target lock",
+        Default = false
+    })
+
+    SingleTargetToggle:OnChanged(function()
+        Config.SingleTargetMode = Options.SingleTarget.Value
+        KillAura:SetSingleTarget(Options.SingleTarget.Value)
+    end)
+
+    -- Auto Farm Settings Section
+    local AutoFarmSettingsSection = Tabs.FarmSettings:AddSection("Auto Farm Settings")
+
+    -- Farm Speed Slider
+    local FarmSpeedSlider = Tabs.FarmSettings:AddSlider("FarmSpeed", {
+        Title = "🏃 Farm Speed",
+        Description = "Tween velocity",
+        Default = 80,
+        Min = 10,
+        Max = 100,
+        Rounding = 0,
+        Callback = function(Value)
+            getgenv().KapaoConfig.AutoMove_Speed = Value
+            Config.TweenSpeed = Value
+        end
+    })
+
+    -- Safe Distance Slider
+    local SafeDistanceSlider = Tabs.FarmSettings:AddSlider("SafeDistance", {
+        Title = "📏 Safe Distance",
+        Description = "Target proximity",
+        Default = 15,
+        Min = 5,
+        Max = 50,
+        Rounding = 0,
+        Callback = function(Value)
+            getgenv().KapaoConfig.AutoMove_SafeDistance = Value
+            Config.SafeDistance = Value
+        end
+    })
+
+    -- Advanced Settings Section
+    local AdvancedSection = Tabs.FarmSettings:AddSection("Advanced Settings")
+
+    -- Anti-Ban Toggle
+    local AntiBanToggle = Tabs.FarmSettings:AddToggle("AntiBan", {
+        Title = "🛡️ Anti-Ban",
+        Description = "Safety features",
+        Default = true
+    })
+
+    AntiBanToggle:OnChanged(function()
+        Config.AntiBan = Options.AntiBan.Value
+    end)
+
+    -- Movement Bypass Toggle
+    local MovementBypassToggle = Tabs.FarmSettings:AddToggle("MovementBypass", {
+        Title = "🚀 Tween Bypass",
+        Description = "Enhanced tween",
+        Default = true
+    })
+
+    MovementBypassToggle:OnChanged(function()
+        Config.MovementBypass = Options.MovementBypass.Value
+    end)
+end
+
+-- Settings Tab Integration
+do
+    SaveManager:SetLibrary(Fluent)
+    InterfaceManager:SetLibrary(Fluent)
+    SaveManager:IgnoreThemeSettings()
+    SaveManager:SetIgnoreIndexes({})
+    InterfaceManager:SetFolder("KapaoHub")
+    SaveManager:SetFolder("KapaoHub/configs")
+
+    -- Add config info
+    Tabs.Settings:AddParagraph({
+        Title = "📁 Config Manager",
+        Content = "Save & load profiles"
+    })
+
+    InterfaceManager:BuildInterfaceSection(Tabs.Settings)
+    SaveManager:BuildConfigSection(Tabs.Settings)
+
+    -- Add credits
+    Tabs.Settings:AddSection("Credits")
+    Tabs.Settings:AddParagraph({
+        Title = "👑 Kapao Hub",
+        Content = "Commission (Hellborne)\nPremium \n\nby. Kapao Hub"
+    })
+end
+
+-- Select first tab and show welcome notification
+Window:SelectTab(1)
+
+Fluent:Notify({
+    Title = "👑 Kapao Hub",
+    Content = "Commission (Hellborne) loaded",
+    SubContent = "Elite systems online",
+    Duration = 5
+})
+
+-- Auto load config if available
+SaveManager:LoadAutoloadConfig()
+
+
+return KillAura
